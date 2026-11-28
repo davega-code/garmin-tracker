@@ -103,26 +103,28 @@ def progress_updates(unit: str) -> None:
     if recs:
         print("Ready target-weight recommendations:")
         for i, rec in enumerate(recs, start=1):
+            session_label = "session" if rec.sessions == 1 else "sessions"
             print(
                 f"{i}. {rec.exercise}: {format_weight(rec.current_weight_kg, unit)} "
                 f"-> {format_weight(rec.target_weight_kg, unit)} "
-                f"({rec.sessions} sessions at {rec.reps}+ reps)"
+                f"({rec.sessions} {session_label} at {rec.reps}+ reps on all working sets)"
             )
 
     client = garmin_client.login()
     matches = progress_matches(client, activities, unit)
     matches = [match for match in matches if match["steps"] > 0]
     if not matches:
-        print("No progressive overload updates ready. Keep logging sets until an exercise hits 8+ reps for 2 straight sessions or stays above the Garmin workout target for 3 sessions.")
+        print("No progressive overload updates ready. Keep logging sets until an exercise hits 8+ reps on all working sets in the last session or stays above the Garmin workout target for 3 sessions.")
         return
 
     print("\nGarmin updates to apply:")
     for i, match in enumerate(matches, start=1):
         rec = match["recommendation"]
+        session_label = "session" if rec.sessions == 1 else "sessions"
         detail = (
-            f"{rec.sessions} sessions above configured target"
+            f"{rec.sessions} {session_label} above configured target"
             if rec.reason == "configured_weight"
-            else f"{rec.sessions} sessions at {rec.reps}+ reps"
+            else f"{rec.sessions} {session_label} at {rec.reps}+ reps on all working sets"
         )
         print(
             f"{i}. {match['workout_name']}: {rec.exercise} -> {format_weight(rec.target_weight_kg, unit)} "
@@ -140,7 +142,7 @@ def progress_updates(unit: str) -> None:
         workout_id = str(match["workout_id"])
         workout = changed.setdefault(workout_id, copy.deepcopy(match["workout"]))
         rec = match["recommendation"]
-        update_strength_target(workout, rec.exercise, rec.target_weight_kg)
+        update_strength_target(workout, rec.exercise, rec.target_weight_kg, unit=unit)
 
     for workout_id, workout in changed.items():
         garmin_client.update_workout(client, workout_id, workout)
@@ -200,7 +202,9 @@ def prompt_selection(count: int) -> list[int]:
 def workout_target(workout_id: str, exercise: str, target_weight: float, unit: str, apply: bool) -> None:
     client = garmin_client.login()
     target_weight_kg = target_weight / 2.2046226218 if unit == "lb" else target_weight
-    workout, matches = garmin_client.update_workout_target(client, workout_id, exercise, target_weight_kg, apply=apply)
+    workout, matches = garmin_client.update_workout_target(
+        client, workout_id, exercise, target_weight_kg, apply=apply, unit=unit
+    )
     verb = "Updated" if apply else "Previewed"
     suffix = "" if apply else " Re-run with --apply to confirm and write to Garmin."
     print(f"{verb} {matches} step(s) in {workout.get('workoutName') or workout_id} to {target_weight:g} {unit}.{suffix}")
