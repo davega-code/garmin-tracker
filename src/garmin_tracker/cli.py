@@ -114,7 +114,7 @@ def progress_updates(unit: str) -> None:
     matches = progress_matches(client, activities, unit)
     matches = [match for match in matches if match["steps"] > 0]
     if not matches:
-        print("No progressive overload updates ready. Keep logging sets until an exercise hits 8+ reps on all working sets in the last session or stays above the Garmin workout target for 3 sessions.")
+        print("No progressive overload updates ready. Keep logging sets until an exercise hits 8+ reps on all working sets in the last session or exceeds the Garmin workout target with 6+ reps.")
         return
 
     print("\nGarmin updates to apply:")
@@ -122,7 +122,7 @@ def progress_updates(unit: str) -> None:
         rec = match["recommendation"]
         session_label = "session" if rec.sessions == 1 else "sessions"
         detail = (
-            f"{rec.sessions} {session_label} above configured target"
+            f"hit {rec.reps} reps above configured target"
             if rec.reason == "configured_weight"
             else f"{rec.sessions} {session_label} at {rec.reps}+ reps on all working sets"
         )

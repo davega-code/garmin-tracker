@@ -9,7 +9,7 @@ OVERLOAD_REPS = 8
 OVERLOAD_SESSIONS = 1
 OVERLOAD_INCREASE_FACTOR = 1.10
 WEIGHT_INCREMENT = 5
-STALE_TEMPLATE_SESSIONS = 3
+SYNC_WEIGHT_REPS = 6
 KG_PER_LB = 1 / 2.2046226218
 
 
@@ -97,16 +97,18 @@ def _recommendation(
     stale_template_ready = (
         configured_weight_kg is not None
         and current > configured_weight_kg + 0.1
-        and len(recent) >= STALE_TEMPLATE_SESSIONS
+        and points[-1]["reps"] >= SYNC_WEIGHT_REPS
     )
     if not reps_ready and not stale_template_ready:
         return None
     target = _display_target_kg(current, unit) if reps_ready else _round_to_increment_kg(current, unit)
+    if configured_weight_kg is not None and target <= configured_weight_kg + 0.1:
+        return None
     return ProgressRecommendation(
         exercise=str(points[-1]["exercise"]),
         current_weight_kg=current,
         target_weight_kg=target,
-        reps=points[-1].get("min_reps", points[-1]["reps"]) if reps_ready else max(point["reps"] for point in recent),
+        reps=points[-1].get("min_reps", points[-1]["reps"]) if reps_ready else points[-1]["reps"],
         sessions=len(ready) if reps_ready else len(recent),
         reason="reps" if reps_ready else "configured_weight",
     )
