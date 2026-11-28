@@ -101,11 +101,12 @@ def update_workout_target(
     exercise_name: str,
     target_weight_kg: float,
     apply: bool = False,
+    unit: str | None = None,
 ) -> tuple[dict[str, Any], int]:
     if target_weight_kg <= 0:
         raise ValueError("target_weight_kg must be positive.")
     workout = workout_by_id(client, workout_id)
-    matches = update_strength_target(workout, exercise_name, target_weight_kg)
+    matches = update_strength_target(workout, exercise_name, target_weight_kg, unit=unit)
     if matches == 0:
         raise ValueError(f"No matching strength step found for {exercise_name!r} in workout {workout_id}.")
     if apply:

@@ -13,7 +13,9 @@ const runs = allActivities
 const FOUR_WEEKS_MS = 28 * 24 * 60 * 60 * 1000;
 const KG_PER_LB = 1 / 2.2046226218;
 const OVERLOAD_REPS = 8;
-const OVERLOAD_SESSIONS = 2;
+const OVERLOAD_SESSIONS = 1;
+const OVERLOAD_INCREASE_FACTOR = 1.1;
+const WEIGHT_INCREMENT = 5;
 
 let weightUnit = localStorage.getItem("gt-weight-unit") || "kg";
 
@@ -358,14 +360,18 @@ function buildExerciseHistory(workouts) {
     for (const set of workout.sets || []) {
       if (!set.exercise) continue;
       const weight = Number(set.weight || 0);
+      const reps = Number(set.reps || 0);
       const current = bestOfSession.get(set.exercise);
       if (!current || weight > current.value) {
-        bestOfSession.set(set.exercise, { value: weight, reps: set.reps });
+        bestOfSession.set(set.exercise, { value: weight, reps, minReps: reps });
+      } else if (weight === current.value && reps > 0) {
+        current.reps = Math.max(current.reps, reps);
+        current.minReps = current.minReps > 0 ? Math.min(current.minReps, reps) : reps;
       }
     }
     for (const [name, best] of bestOfSession) {
       const entry = history.get(name) || { points: [], volume: 0, sets: 0 };
-      entry.points.push({ date, value: best.value, reps: best.reps });
+      entry.points.push({ date, value: best.value, reps: best.reps, minReps: best.minReps });
       history.set(name, entry);
     }
   }
@@ -426,24 +432,26 @@ function progressiveOverloadTarget(entry) {
   const points = entry.points.filter((p) => p.value > 0 && Number(p.reps) > 0);
   if (points.length < OVERLOAD_SESSIONS) return null;
 
-  const current = points[points.length - 1].value;
-  const recentAtCurrent = [];
+  const last = points[points.length - 1];
+  const current = last.value;
+  const ready = [];
   for (let i = points.length - 1; i >= 0 && points[i].value === current; i -= 1) {
-    recentAtCurrent.push(points[i]);
+    const minReps = Number(points[i].minReps ?? points[i].reps);
+    if (minReps < OVERLOAD_REPS) break;
+    ready.push(points[i]);
   }
-
-  const ready = recentAtCurrent.slice(0, OVERLOAD_SESSIONS);
-  if (ready.length < OVERLOAD_SESSIONS || ready.some((p) => Number(p.reps) < OVERLOAD_REPS)) {
-    return null;
-  }
+  if (ready.length < OVERLOAD_SESSIONS) return null;
 
   const displayCurrent = convertWeight(current);
-  const displayStep = weightUnit === "lb" ? (displayCurrent >= 100 ? 10 : 5) : displayCurrent >= 45 ? 5 : 2.5;
-  const displayNext = round(displayCurrent, 1) + displayStep;
+  const rawTarget = displayCurrent * OVERLOAD_INCREASE_FACTOR;
+  let displayNext = Math.floor(rawTarget / WEIGHT_INCREMENT + 0.5) * WEIGHT_INCREMENT;
+  if (displayNext <= displayCurrent) {
+    displayNext = (Math.floor(displayCurrent / WEIGHT_INCREMENT) + 1) * WEIGHT_INCREMENT;
+  }
   return {
     current,
     next: weightUnit === "lb" ? displayNext * KG_PER_LB : displayNext,
-    reps: Math.min(...ready.map((p) => Number(p.reps))),
+    reps: Number(last.minReps ?? last.reps),
     sessions: ready.length,
   };
 }
@@ -453,13 +461,14 @@ function targetCard(target) {
     return `
       <div class="target-card">
         <strong>Target weight</strong>
-        <span>Hold current load until ${OVERLOAD_SESSIONS} straight sessions reach ${OVERLOAD_REPS}-${OVERLOAD_REPS + 1} reps.</span>
+        <span>Hold current load until all working sets in your last session reach ${OVERLOAD_REPS}+ reps.</span>
       </div>`;
   }
+  const sessionLabel = target.sessions === 1 ? "session" : "sessions";
   return `
     <div class="target-card ready">
       <strong>Target weight: ${formatWeight(target.next)}</strong>
-      <span>Increase from ${formatWeight(target.current)} after ${target.sessions} straight sessions at ${target.reps}+ reps.</span>
+      <span>Increase from ${formatWeight(target.current)} after ${target.sessions} ${sessionLabel} at ${target.reps}+ reps on all working sets.</span>
     </div>`;
 }
 
@@ -475,7 +484,7 @@ function renderProgress(history) {
     els.progressList.innerHTML = `
       <li class="progress-card">
         <strong>No updates ready</strong>
-        <span>Keep logging sets until an exercise reaches ${OVERLOAD_REPS}+ reps for ${OVERLOAD_SESSIONS} straight sessions at the same weight.</span>
+        <span>Keep logging sets until an exercise reaches ${OVERLOAD_REPS}+ reps on all working sets in your last session.</span>
       </li>`;
     return;
   }
@@ -484,12 +493,13 @@ function renderProgress(history) {
 }
 
 function progressRow({ name, target }) {
+  const sessionLabel = target.sessions === 1 ? "session" : "sessions";
   const li = document.createElement("li");
   li.className = "progress-card ready";
   li.innerHTML = `
     <span>
       <strong>${humanize(name)}</strong>
-      <span>${target.sessions} straight sessions at ${target.reps}+ reps</span>
+      <span>${target.sessions} ${sessionLabel} at ${target.reps}+ reps on all working sets</span>
     </span>
     <span class="progress-target">${formatWeight(target.current)} → ${formatWeight(target.next)}</span>
     <code>garmin-tracker progress --unit ${weightUnit}</code>

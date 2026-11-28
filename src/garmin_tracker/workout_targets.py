@@ -5,13 +5,25 @@ from typing import Any
 
 
 WEIGHT_UNIT_KILOGRAM = {"unitId": 8, "unitKey": "kilogram", "factor": 1000.0}
+WEIGHT_UNIT_POUND = {"unitId": 9, "unitKey": "pound", "factor": 453.59237}
+KG_PER_LB = 1 / 2.2046226218
 
 
-def update_strength_target(workout: dict[str, Any], exercise_name: str, target_weight_kg: float) -> int:
+def update_strength_target(
+    workout: dict[str, Any],
+    exercise_name: str,
+    target_weight_kg: float,
+    unit: str | None = None,
+) -> int:
     matches = 0
     for step in matching_strength_steps(workout, exercise_name):
-        step["weightValue"] = float(target_weight_kg)
-        step["weightUnit"] = dict(WEIGHT_UNIT_KILOGRAM)
+        effective_unit = unit or ("lb" if _step_unit_key(step) == "pound" else "kg")
+        if effective_unit == "lb":
+            step["weightValue"] = round(float(target_weight_kg) / KG_PER_LB, 1)
+            step["weightUnit"] = dict(WEIGHT_UNIT_POUND)
+        else:
+            step["weightValue"] = round(float(target_weight_kg), 1)
+            step["weightUnit"] = dict(WEIGHT_UNIT_KILOGRAM)
         matches += 1
     return matches
 
@@ -32,11 +44,22 @@ def matching_strength_steps(workout: dict[str, Any], exercise_name: str) -> list
 
 def configured_strength_weight_kg(workout: dict[str, Any], exercise_name: str) -> float | None:
     weights = [
-        float(step["weightValue"])
+        _weight_to_kg(float(step["weightValue"]), step.get("weightUnit"))
         for step in matching_strength_steps(workout, exercise_name)
         if step.get("weightValue") is not None
     ]
     return max(weights) if weights else None
+
+
+def _step_unit_key(step: dict[str, Any]) -> str:
+    weight_unit = step.get("weightUnit")
+    return str(weight_unit.get("unitKey", "")).lower() if isinstance(weight_unit, dict) else ""
+
+
+def _weight_to_kg(value: float, weight_unit: Any) -> float:
+    if isinstance(weight_unit, dict) and str(weight_unit.get("unitKey", "")).lower() == "pound":
+        return value * KG_PER_LB
+    return value
 
 
 def _steps(value: Any) -> Iterator[dict[str, Any]]:

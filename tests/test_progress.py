@@ -27,30 +27,55 @@ ready = recommendations(activities)
 assert len(ready) == 2
 assert ready[0].exercise == "BENCH_PRESS"
 assert ready[0].current_weight_kg == 80
-assert ready[0].target_weight_kg == 85
+assert ready[0].target_weight_kg == 90
 assert ready[1].exercise == "LAT_PULLDOWN"
 assert ready[1].current_weight_kg == 55
 assert ready[1].target_weight_kg == 60
 
 ready_lb = recommendations(activities, "lb")
-assert round(ready_lb[0].target_weight_kg * 2.2046226218, 1) == 186.4
+assert round(ready_lb[0].target_weight_kg * 2.2046226218, 1) == 195.0
 
 seventy_two_lb = [
     {
         "kind": "strength",
-        "startTimeLocal": "2026-09-01 10:00:00",
-        "sets": [{"exercise": "CABLE_OVERHEAD_TRICEPS_EXTENSION", "weight": 32.687, "reps": 10}],
-    },
-    {
-        "kind": "strength",
         "startTimeLocal": "2026-09-08 10:00:00",
-        "sets": [{"exercise": "CABLE_OVERHEAD_TRICEPS_EXTENSION", "weight": 32.687, "reps": 10}],
+        "sets": [
+            {"exercise": "CABLE_OVERHEAD_TRICEPS_EXTENSION", "weight": 32.687, "reps": 10},
+            {"exercise": "CABLE_OVERHEAD_TRICEPS_EXTENSION", "weight": 32.687, "reps": 8},
+        ],
     },
 ]
 
 ready_72 = recommendations(seventy_two_lb, "lb")
+assert len(ready_72) == 1
 assert round(ready_72[0].current_weight_kg * 2.2046226218, 1) == 72.1
-assert round(ready_72[0].target_weight_kg * 2.2046226218, 1) == 77.1
+assert round(ready_72[0].target_weight_kg * 2.2046226218, 1) == 80.0
+assert ready_72[0].sessions == 1
+assert ready_72[0].reps == 8
+
+mixed_reps_last_session = [
+    {
+        "kind": "strength",
+        "startTimeLocal": "2026-09-08 10:00:00",
+        "sets": [
+            {"exercise": "WEIGHTED_LEG_CURL", "weight": 63.503, "reps": 6},
+            {"exercise": "WEIGHTED_LEG_CURL", "weight": 63.503, "reps": 7},
+            {"exercise": "WEIGHTED_LEG_CURL", "weight": 63.503, "reps": 8},
+        ],
+    },
+]
+assert recommendations(mixed_reps_last_session, "lb") == []
+
+light_weight_floor = [
+    {
+        "kind": "strength",
+        "startTimeLocal": "2026-09-08 10:00:00",
+        "sets": [{"exercise": "DUMBBELL_CURL", "weight": 20 / 2.2046226218, "reps": 9}],
+    },
+]
+ready_light = recommendations(light_weight_floor, "lb")
+assert len(ready_light) == 1
+assert round(ready_light[0].target_weight_kg * 2.2046226218, 1) == 25.0
 
 stale_workout_target = [
     {
