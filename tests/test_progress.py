@@ -80,18 +80,8 @@ assert round(ready_light[0].target_weight_kg * 2.2046226218, 1) == 25.0
 stale_workout_target = [
     {
         "kind": "strength",
-        "startTimeLocal": "2026-09-01 10:00:00",
-        "sets": [{"exercise": "ROW", "weight": 50, "reps": 5}],
-    },
-    {
-        "kind": "strength",
-        "startTimeLocal": "2026-09-08 10:00:00",
-        "sets": [{"exercise": "ROW", "weight": 50, "reps": 6}],
-    },
-    {
-        "kind": "strength",
         "startTimeLocal": "2026-09-15 10:00:00",
-        "sets": [{"exercise": "ROW", "weight": 50, "reps": 7}],
+        "sets": [{"exercise": "ROW", "weight": 50, "reps": 6}],
     },
 ]
 
@@ -100,8 +90,19 @@ stale_ready = recommendations(stale_workout_target, configured_weights_kg={"ROW"
 assert len(stale_ready) == 1
 assert stale_ready[0].exercise == "ROW"
 assert stale_ready[0].target_weight_kg == 50
-assert stale_ready[0].sessions == 3
+assert stale_ready[0].reps == 6
+assert stale_ready[0].sessions == 1
 assert stale_ready[0].reason == "configured_weight"
+
+below_six_reps = [
+    {
+        "kind": "strength",
+        "startTimeLocal": "2026-09-15 10:00:00",
+        "sets": [{"exercise": "ROW", "weight": 50, "reps": 5}],
+    },
+]
+assert recommendations(below_six_reps, configured_weights_kg={"ROW": 45}) == []
+assert recommendations(activities, configured_weights_kg={"BENCH_PRESS": 90, "LAT_PULLDOWN": 60}) == []
 
 
 class FakeGarmin:
